@@ -38,6 +38,8 @@ interface ResultsData {
       out: string
     }>
   }
+  logo_url?: string
+  video_url?: string
 }
 
 export default function Home() {

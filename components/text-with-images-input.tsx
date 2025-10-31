@@ -52,7 +52,8 @@ export function TextWithImagesInput({ onSubmit, isSubmitting, onSuccess, onImage
       setError("Only image files are supported")
     }
 
-    const updatedImages = [...images, ...validImages].slice(0, 3)
+    // Only take the first image
+    const updatedImages = validImages.length > 0 ? [validImages[0]] : images
     setImages(updatedImages)
     onImagesChange?.(updatedImages)
   }
@@ -73,8 +74,8 @@ export function TextWithImagesInput({ onSubmit, isSubmitting, onSuccess, onImage
       return
     }
 
-    if (images.length !== 3) {
-      setError("Please upload exactly 3 reference images")
+    if (images.length !== 1) {
+      setError("Please upload your company logo")
       return
     }
 
@@ -88,19 +89,28 @@ export function TextWithImagesInput({ onSubmit, isSubmitting, onSuccess, onImage
         formData.append("images", file)
       })
 
-      const response = await fetch("https://karim.n8nkk.tech/webhook/7df89a1a-e709-4332-9440-be5ecdefb40b", {
+      const response = await fetch("/api/process-content", {
         method: "POST",
         body: formData,
       })
 
       if (!response.ok) {
-        throw new Error("Failed to submit")
+        const errorData = await response.json()
+        console.error("API proxy error:", errorData)
+        throw new Error(errorData.error || "Failed to submit")
       }
 
       const responseData = await response.json()
+      
+      // Add logo_url to the response data if it's returned from the webhook
+      // The webhook should return the logo URL after uploading it to storage
+      console.log("Response from webhook:", responseData)
+      
       onSuccess?.(responseData)
       setText("")
-      setImages([])
+      // DON'T clear images - we need them for video generation later!
+      // setImages([])
+      // onImagesChange?.([])
     } catch (err) {
       setError("Failed to submit. Please try again.")
       console.error(err)
@@ -131,14 +141,14 @@ export function TextWithImagesInput({ onSubmit, isSubmitting, onSuccess, onImage
         />
       </div>
 
-      {/* Reference Images Section */}
+      {/* Company Logo Section */}
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="block text-sm font-medium text-foreground">
-            Reference Images <span className="text-destructive">*</span>
+            Company Logo <span className="text-destructive">*</span>
           </label>
           <p className="text-xs text-muted-foreground">
-            Upload exactly 3 reference images to guide the video generation
+            Upload your company logo to be used in the video generation
           </p>
         </div>
 
@@ -153,24 +163,23 @@ export function TextWithImagesInput({ onSubmit, isSubmitting, onSuccess, onImage
         >
           <label className="flex cursor-pointer flex-col items-center justify-center px-6 py-12">
             <Upload className="h-8 w-8 text-muted-foreground" />
-            <p className="mt-2 text-sm font-medium text-foreground">Drag and drop images here</p>
+            <p className="mt-2 text-sm font-medium text-foreground">Drag and drop your company logo here</p>
             <p className="text-xs text-muted-foreground">or click to browse</p>
             <input
               type="file"
-              multiple
               accept="image/*"
               onChange={handleChange}
               className="hidden"
-              disabled={images.length >= 3}
+              disabled={images.length >= 1}
             />
           </label>
         </div>
 
-        {/* Image Preview */}
+        {/* Logo Preview */}
         {images.length > 0 && (
           <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">Uploaded images ({images.length}/3)</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <p className="text-sm font-medium text-foreground">Uploaded logo</p>
+            <div className="grid gap-3">
               {images.map((file, index) => (
                 <div key={index} className="group relative overflow-hidden rounded-lg border border-border bg-card">
                   <div className="aspect-square flex items-center justify-center bg-muted p-3">

@@ -36,6 +36,8 @@ interface ResultsData {
       out: string
     }>
   }
+  logo_url?: string
+  video_url?: string
 }
 
 interface ResultsPageProps {
@@ -50,6 +52,10 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
   const [expandedSegments, setExpandedSegments] = useState<Set<number>>(new Set([1]))
   const [editingField, setEditingField] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [workflowTriggered, setWorkflowTriggered] = useState(false) // Prevent duplicate triggers
+  const [progress, setProgress] = useState(0)
+  const [progressMessage, setProgressMessage] = useState("")
+  const [jobId, setJobId] = useState<string | null>(null)
   const [submissionStatus, setSubmissionStatus] = useState<{
     type: "success" | "error" | null
     message: string
@@ -63,6 +69,114 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
       newExpanded.add(index)
     }
     setExpandedSegments(newExpanded)
+  }
+
+  // Poll for video status
+  const pollForVideo = async (jobId: string) => {
+    console.log("[v0] Starting to poll for job:", jobId)
+    let attempts = 0
+    const maxAttempts = 60 // 5 minutes (60 * 5 seconds)
+    
+    const checkStatus = async (): Promise<boolean> => {
+      try {
+        attempts++
+        console.log(`[v0] Polling attempt ${attempts}/${maxAttempts}`)
+        
+        const response = await fetch("/api/check-video-status", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ job_id: jobId }),
+        })
+        
+        if (!response.ok) {
+          console.error("[v0] Status check failed:", response.status)
+          return false
+        }
+        
+        const result = await response.json()
+        console.log("[v0] Status result:", result)
+        
+        // Update progress based on status
+        if (result.status === "completed" && result.video_url) {
+          console.log("[v0] Video is ready!")
+          setEditedData((prev) => ({
+            ...prev,
+            video_url: result.video_url,
+          }))
+          
+          setProgress(100)
+          setProgressMessage("Video generated successfully!")
+          
+          setTimeout(() => {
+            setSubmissionStatus({
+              type: "success",
+              message: "Video generated successfully! You can now watch and download it below.",
+            })
+            setProgress(0)
+            setProgressMessage("")
+            setIsSubmitting(false)
+          }, 1000)
+          
+          return true // Stop polling
+        } else if (result.status === "processing") {
+          // Still processing, update progress
+          const progressPercent = Math.min(85, 20 + (attempts * 1.5))
+          setProgress(progressPercent)
+          setProgressMessage(result.message || "Generating video...")
+          return false // Continue polling
+        } else if (result.status === "failed" || result.status === "error") {
+          throw new Error(result.message || "Video generation failed")
+        }
+        
+        return false // Continue polling
+      } catch (error) {
+        console.error("[v0] Polling error:", error)
+        throw error
+      }
+    }
+    
+    // Poll every 5 seconds
+    const pollInterval = setInterval(async () => {
+      try {
+        const isDone = await checkStatus()
+        
+        if (isDone || attempts >= maxAttempts) {
+          clearInterval(pollInterval)
+          
+          if (attempts >= maxAttempts) {
+            setSubmissionStatus({
+              type: "error",
+              message: "Video generation timed out. Please check your Google Drive folder - the video might be there.",
+            })
+            setProgress(0)
+            setProgressMessage("")
+            setIsSubmitting(false)
+          }
+        }
+      } catch (error) {
+        clearInterval(pollInterval)
+        setSubmissionStatus({
+          type: "error",
+          message: error instanceof Error ? error.message : "Failed to check video status",
+        })
+        setProgress(0)
+        setProgressMessage("")
+        setIsSubmitting(false)
+      }
+    }, 5000) // Check every 5 seconds
+    
+    // Do first check immediately
+    try {
+      const isDone = await checkStatus()
+      if (isDone) {
+        clearInterval(pollInterval)
+      }
+    } catch (error) {
+      clearInterval(pollInterval)
+      throw error
+    }
   }
 
   const updateSegmentField = (segmentIndex: number, field: string, value: string) => {
@@ -99,8 +213,17 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
   }
 
   const handleFinalize = async () => {
+    // Prevent duplicate triggers
+    if (workflowTriggered) {
+      console.log("[v0] Workflow already triggered, ignoring duplicate click")
+      return
+    }
+    
     setIsSubmitting(true)
+    setWorkflowTriggered(true) // Mark as triggered
     setSubmissionStatus({ type: null, message: "" })
+    setProgress(0)
+    setProgressMessage("Initializing video generation...")
 
     try {
       const prompts = editedData.organized.t2v.map((segment) => ({
@@ -112,50 +235,172 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
         narration: editedData.organized.tts_segments.find((tts) => tts.index === segment.index)?.text || "",
       }))
 
-      // Create FormData to send both JSON and images
+      // Prepare FormData with logo file and all prompt data
       const formData = new FormData()
+      formData.append("topic", editedData.organized.topic)
+      formData.append("style", editedData.organized.style)
+      formData.append("total_segments", editedData.organized.meta.total_segments.toString())
+      formData.append("per_segment_seconds", editedData.organized.meta.per_segment_seconds.toString())
+      formData.append("prompts", JSON.stringify(prompts))
+      formData.append("timestamp", new Date().toISOString())
       
-      // Add JSON data as a string field
-      formData.append('data', JSON.stringify({
-        topic: editedData.organized.topic,
-        style: editedData.organized.style,
-        total_segments: editedData.organized.meta.total_segments,
-        per_segment_seconds: editedData.organized.meta.per_segment_seconds,
-        prompts: prompts,
-        timestamp: new Date().toISOString(),
-      }))
-
-      // Add images if they exist
+      // Add the actual logo file (not URL)
+      console.log("[v0] DEBUG - images prop:", images)
+      console.log("[v0] DEBUG - images length:", images?.length)
       if (images && images.length > 0) {
-        images.forEach((image, index) => {
-          formData.append('images', image, image.name)
-        })
+        formData.append("logo", images[0])
+        console.log("[v0] ✅ Added logo file to FormData:", images[0].name, "Size:", images[0].size, "Type:", images[0].type)
+      } else {
+        console.warn("[v0] ⚠️ No images available! Logo will NOT be sent")
       }
 
-      const response = await fetch("https://karim.n8nkk.tech/webhook-test/76414a08-1035-41b6-92ef-25bd91f465ce", {
+      console.log("[v0] Triggering workflow ONCE - FormData keys:", Array.from(formData.keys()))
+      
+      setProgress(10)
+      setProgressMessage("Starting video generation (this takes 2-3 minutes)...")
+      
+      // Trigger workflow once and ONLY once
+      fetch("/api/generate-video", {
         method: "POST",
-        body: formData,
+        body: formData, // Send FormData with the actual file
+      }).catch(err => {
+        console.log("[v0] Workflow triggered, will timeout but continues running")
       })
-
-      if (!response.ok) {
-        throw new Error(`Webhook error: ${response.statusText}`)
+      
+      // Show progress simulation while waiting
+      setProgress(15)
+      setProgressMessage("Generating video segments... (0:30 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(25)
+      setProgressMessage("Creating video animations... (1:00 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(40)
+      setProgressMessage("Adding narration and effects... (1:30 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(55)
+      setProgressMessage("Merging video segments... (2:00 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(70)
+      setProgressMessage("Uploading to Google Drive... (2:30 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(85)
+      setProgressMessage("Finalizing video... (3:00 / 3:00)")
+      
+      await new Promise(resolve => setTimeout(resolve, 30000))
+      setProgress(90)
+      setProgressMessage("Waiting for video generation to complete...")
+      
+      // Poll Supabase every 30 seconds until video is found (max 10 minutes)
+      const maxAttempts = 20 // 20 attempts x 30 seconds = 10 minutes total
+      let attempt = 0
+      let videoFound = false
+      
+      console.log("[v0] Starting to poll Supabase for video...")
+      
+      while (attempt < maxAttempts && !videoFound) {
+        attempt++
+        const elapsedMinutes = Math.floor((attempt * 30) / 60)
+        const elapsedSeconds = (attempt * 30) % 60
+        
+        setProgressMessage(`Checking for video... (${elapsedMinutes}:${elapsedSeconds.toString().padStart(2, '0')} elapsed)`)
+        console.log(`[v0] Polling attempt ${attempt}/${maxAttempts}...`)
+        
+        try {
+          const videoResponse = await fetch("/api/get-latest-video")
+          
+          console.log("[v0] Response status:", videoResponse.status)
+          
+          if (videoResponse.ok) {
+            const videoData = await videoResponse.json()
+            console.log("[v0] Supabase response:", JSON.stringify(videoData, null, 2))
+            console.log("[v0] video_url value:", videoData.video_url)
+            console.log("[v0] video_url type:", typeof videoData.video_url)
+            console.log("[v0] Has video_url?", !!videoData.video_url)
+            
+            if (videoData.video_url) {
+              console.log("[v0] ✅ Video found in Supabase:", videoData.video_url)
+              
+              // Update state with the video URL
+              const updatedData = {
+                ...editedData,
+                video_url: videoData.video_url,
+              }
+              
+              setEditedData(updatedData)
+              
+              setProgress(100)
+              setProgressMessage("Video ready!")
+              
+              setTimeout(() => {
+                setSubmissionStatus({
+                  type: "success",
+                  message: "✅ Video generated successfully! You can now watch and download it below.",
+                })
+                setProgress(0)
+                setProgressMessage("")
+                setIsSubmitting(false)
+              }, 1000)
+              
+              // Pass the UPDATED data with video_url
+              await onFinalize(updatedData)
+              videoFound = true
+              return
+            }
+          }
+        } catch (error) {
+          console.log("[v0] Error polling Supabase:", error)
+        }
+        
+        // Wait 30 seconds before next attempt
+        if (!videoFound && attempt < maxAttempts) {
+          await new Promise(resolve => setTimeout(resolve, 30000))
+        }
       }
-
-      const result = await response.json()
-      console.log("[v0] Webhook response:", result)
-
-      setSubmissionStatus({
-        type: "success",
-        message: "Video generation started! Your video is being created.",
-      })
-
+      
+      // If we exhausted all attempts
+      if (!videoFound) {
+        console.log("[v0] ⚠️ Video not found after maximum polling time")
+        setProgress(100)
+        setProgressMessage("Timeout waiting for video")
+        
+        setTimeout(() => {
+          setSubmissionStatus({
+            type: "error",
+            message: "⚠️ Video generation is taking longer than expected. Please check your Supabase bucket manually.",
+          })
+          setProgress(0)
+          setProgressMessage("")
+          setIsSubmitting(false)
+        }, 1000)
+      }
+      
       await onFinalize(editedData)
     } catch (error) {
       console.error("[v0] Webhook submission error:", error)
+      
+      // Reset trigger flag on error so user can try again
+      setWorkflowTriggered(false)
+      
+      let errorMessage = "Failed to generate video. Please try again."
+      
+      if (error instanceof TypeError && error.message === "Failed to fetch") {
+        errorMessage = "Network error: Unable to reach the webhook. Please check:\n1. Your internet connection\n2. The webhook URL is correct\n3. The n8n workflow is active"
+      } else if (error instanceof Error) {
+        errorMessage = error.message
+      }
+      
       setSubmissionStatus({
         type: "error",
-        message: error instanceof Error ? error.message : "Failed to submit prompts. Please try again.",
+        message: errorMessage,
       })
+      setProgress(0)
+      setProgressMessage("")
+      setIsSubmitting(false)
     } finally {
       setIsSubmitting(false)
     }
@@ -182,7 +427,60 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
               : "bg-red-50 border border-red-200 text-red-800"
           }`}
         >
-          <p className="text-sm font-medium">{submissionStatus.message}</p>
+          <p className="text-sm font-medium whitespace-pre-line">{submissionStatus.message}</p>
+        </div>
+      )}
+
+      {/* Progress Bar Section */}
+      {isSubmitting && progress > 0 && (
+        <div className="rounded-lg border border-border bg-card p-6 space-y-4">
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <h3 className="text-sm font-semibold text-foreground">Generating Video</h3>
+              <span className="text-sm font-medium text-muted-foreground">{progress}%</span>
+            </div>
+            
+            {/* Progress Bar */}
+            <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500 ease-out rounded-full"
+                style={{ width: `${progress}%` }}
+              >
+                <div className="w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-pulse" />
+              </div>
+            </div>
+            
+            {/* Progress Message */}
+            {progressMessage && (
+              <p className="text-sm text-muted-foreground animate-pulse">{progressMessage}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Generated Video Section */}
+      {editedData.video_url && (
+        <div className="rounded-lg border border-border bg-card p-6 space-y-4">
+          <h2 className="text-lg font-semibold text-foreground">Generated Video (40 seconds)</h2>
+          <div className="aspect-video w-full rounded-lg overflow-hidden bg-black">
+            <video
+              controls
+              className="w-full h-full"
+              src={editedData.video_url}
+              controlsList="nodownload"
+            >
+              Your browser does not support the video tag.
+            </video>
+          </div>
+          <div className="flex gap-4">
+            <a
+              href={editedData.video_url}
+              download
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium text-sm"
+            >
+              Download Video
+            </a>
+          </div>
         </div>
       )}
 
