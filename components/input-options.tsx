@@ -1,9 +1,9 @@
 "use client"
 
-import { FileText, ImageIcon } from "lucide-react"
+import { FileText, ImageIcon, History } from "lucide-react"
 
 interface InputOptionsProps {
-  onSelect: (type: "text-with-images" | "document") => void
+  onSelect: (type: "text-with-images" | "document" | "history") => void
 }
 
 export function InputOptions({ onSelect }: InputOptionsProps) {
@@ -20,6 +20,12 @@ export function InputOptions({ onSelect }: InputOptionsProps) {
       description: "Upload a PDF, Word document, or other file format",
       icon: FileText,
     },
+    {
+      id: "history",
+      title: "Document History",
+      description: "View and manage previously uploaded documents",
+      icon: History,
+    },
   ]
 
   return (
@@ -29,13 +35,13 @@ export function InputOptions({ onSelect }: InputOptionsProps) {
         <p className="text-muted-foreground">Select how you'd like to create your training video</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {options.map((option) => {
           const Icon = option.icon
           return (
             <button
               key={option.id}
-              onClick={() => onSelect(option.id as "text-with-images" | "document")}
+              onClick={() => onSelect(option.id as "text-with-images" | "document" | "history")}
               className="group relative overflow-hidden rounded-lg border border-border bg-card p-6 text-left transition-all hover:border-foreground hover:shadow-lg"
             >
               <div className="space-y-3">

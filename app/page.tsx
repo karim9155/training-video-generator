@@ -5,9 +5,10 @@ import { Header } from "@/components/header"
 import { InputOptions } from "@/components/input-options"
 import { TextWithImagesInput } from "@/components/text-with-images-input"
 import { DocumentInput } from "@/components/document-input"
+import { DocumentHistory } from "@/components/document-history"
 import { ResultsPage } from "@/components/results-page"
 
-type InputType = "text-with-images" | "document" | null
+type InputType = "text-with-images" | "document" | "history" | null
 
 interface ResultsData {
   organized: {
@@ -90,6 +91,16 @@ export default function Home() {
         <div className="w-full max-w-4xl">
           {!selectedInput ? (
             <InputOptions onSelect={setSelectedInput} />
+          ) : selectedInput === "history" ? (
+            <div className="space-y-8">
+              <button
+                onClick={handleReset}
+                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              >
+                ← Back to options
+              </button>
+              <DocumentHistory />
+            </div>
           ) : (
             <div className="space-y-8">
               <button
