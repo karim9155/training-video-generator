@@ -43,15 +43,41 @@ export async function POST(req: NextRequest) {
     const documentId = randomUUID();
     console.log(`Document ID: ${documentId}`);
 
+    // Sanitize filename for storage
+    const sanitizedFilename = pdfFile.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const pdfStoragePath = `pdfs/${documentId}/${sanitizedFilename}`;
+
+    // Upload the PDF file to Supabase Storage first
+    console.log(`Uploading PDF to storage path: ${pdfStoragePath}`);
+    const { error: uploadError } = await supabase.storage
+      .from("videos")
+      .upload(pdfStoragePath, buffer, {
+        contentType: pdfFile.type,
+        upsert: false,
+      });
+
+    let pdfPublicUrl = null;
+    if (uploadError) {
+      console.error("Error uploading PDF to storage:", uploadError);
+      // We continue even if upload fails, but log it
+    } else {
+      console.log("Successfully uploaded PDF to storage");
+      const { data: { publicUrl } } = supabase.storage
+        .from("videos")
+        .getPublicUrl(pdfStoragePath);
+      pdfPublicUrl = publicUrl;
+    }
+
     // Create document record in database
-    const pdfStoragePath = `pdfs/${documentId}/${pdfFile.name}`;
     const { data: document, error: docError } = await supabase
       .from("documents")
       .insert([{
+        id: documentId,
         filename: pdfFile.name,
         file_type: pdfFile.type,
         file_size: pdfFile.size,
         storage_path: pdfStoragePath,
+        supabase_url: pdfPublicUrl
       }])
       .select()
       .single();

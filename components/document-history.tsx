@@ -6,7 +6,18 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
-import { FileText, Image as ImageIcon, Clock, Video, BookOpen, Sparkles } from "lucide-react"
+import { FileText, Image as ImageIcon, Clock, Video, BookOpen, Sparkles, Trash2 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 interface DocumentImage {
   id: string
@@ -32,9 +43,14 @@ interface Document {
   created_at: string
   images?: DocumentImage[]
   texts?: DocumentText[]
+  generation_status?: string
 }
 
-export function DocumentHistory() {
+interface DocumentHistoryProps {
+  onSuccess?: (data: any) => void
+}
+
+export function DocumentHistory({ onSuccess }: DocumentHistoryProps) {
   const [documents, setDocuments] = useState<Document[]>([])
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -42,6 +58,10 @@ export function DocumentHistory() {
 
   useEffect(() => {
     fetchDocuments()
+    
+    // Poll for updates every 10 seconds
+    const interval = setInterval(fetchDocuments, 10000);
+    return () => clearInterval(interval);
   }, [])
 
   const fetchDocuments = async () => {
@@ -106,12 +126,39 @@ export function DocumentHistory() {
       const data = await response.json()
       console.log(`${optionType} content generated:`, data)
       
-      alert(`${optionType} content generation started successfully!`)
+      if (optionType === "narrative" && onSuccess) {
+        // Pass the whole data object so we have documentId and the slides
+        onSuccess(data)
+      } else {
+        alert(`${optionType} content generation started successfully!`)
+      }
     } catch (error) {
       console.error("Error generating content:", error)
       alert("Failed to generate content. Please try again.")
     } finally {
       setIsGenerating(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!selectedDoc) return
+
+    try {
+      const response = await fetch(`/api/documents/${selectedDoc.id}`, {
+        method: "DELETE",
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to delete document")
+      }
+
+      // Remove from list and clear selection
+      setDocuments(documents.filter(d => d.id !== selectedDoc.id))
+      setSelectedDoc(null)
+      alert("Document deleted successfully")
+    } catch (error) {
+      console.error("Error deleting document:", error)
+      alert("Failed to delete document")
     }
   }
 
@@ -175,9 +222,20 @@ export function DocumentHistory() {
                             <Clock className="h-3 w-3" />
                             {formatDate(doc.created_at)}
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {formatFileSize(doc.file_size)}
-                          </p>
+                          <div className="flex items-center justify-between mt-1">
+                            <p className="text-xs text-muted-foreground">
+                              {formatFileSize(doc.file_size)}
+                            </p>
+                            {doc.generation_status === 'generating' && (
+                              <Badge variant="outline" className="text-[10px] h-5 px-1 border-blue-500 text-blue-500 animate-pulse">Generating</Badge>
+                            )}
+                            {doc.generation_status === 'completed' && (
+                              <Badge variant="outline" className="text-[10px] h-5 px-1 border-green-500 text-green-500">Ready</Badge>
+                            )}
+                            {doc.generation_status === 'failed' && (
+                              <Badge variant="outline" className="text-[10px] h-5 px-1 border-red-500 text-red-500">Failed</Badge>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </Button>
@@ -193,11 +251,35 @@ export function DocumentHistory() {
       <div className="lg:col-span-2">
         {selectedDoc ? (
           <Card>
-            <CardHeader>
-              <CardTitle>{selectedDoc.filename}</CardTitle>
-              <CardDescription>
-                Uploaded {formatDate(selectedDoc.created_at)} • {formatFileSize(selectedDoc.file_size)}
-              </CardDescription>
+            <CardHeader className="flex flex-row items-start justify-between space-y-0">
+              <div className="space-y-1.5">
+                <CardTitle>{selectedDoc.filename}</CardTitle>
+                <CardDescription>
+                  Uploaded {formatDate(selectedDoc.created_at)} • {formatFileSize(selectedDoc.file_size)}
+                </CardDescription>
+              </div>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" size="icon" className="h-8 w-8">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This action cannot be undone. This will permanently delete the document
+                      and all its extracted images and text from our servers.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                      Delete
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </CardHeader>
             <CardContent>
               <Tabs defaultValue="images" className="w-full">

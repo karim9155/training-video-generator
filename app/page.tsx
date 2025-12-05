@@ -1,130 +1,40 @@
+
 "use client"
 
-import { useState } from "react"
+import { NarrativeProjectList } from "@/components/narrative-project-list"
 import { Header } from "@/components/header"
-import { InputOptions } from "@/components/input-options"
-import { TextWithImagesInput } from "@/components/text-with-images-input"
-import { DocumentInput } from "@/components/document-input"
-import { DocumentHistory } from "@/components/document-history"
-import { ResultsPage } from "@/components/results-page"
+import { Button } from "@/components/ui/button"
+import { Plus, FileText } from "lucide-react"
+import Link from "next/link"
 
-type InputType = "text-with-images" | "document" | "history" | null
-
-interface ResultsData {
-  organized: {
-    topic: string
-    style: string
-    meta: {
-      total_segments: number
-      per_segment_seconds: number
-      enforced_style_suffix: string
-    }
-    t2v: Array<{
-      index: number
-      duration_sec: number
-      goal: string
-      visuals: string
-      continuity_in: string
-      continuity_out: string
-      model_prompt: string
-    }>
-    tts_segments: Array<{
-      index: number
-      text: string
-    }>
-    tts_joined: string
-    continuity_chain: Array<{
-      index: number
-      in: string
-      out: string
-    }>
-  }
-  logo_url?: string
-  video_url?: string
-}
-
-export default function Home() {
-  const [selectedInput, setSelectedInput] = useState<InputType>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [resultsData, setResultsData] = useState<ResultsData | null>(null)
-  const [uploadedImages, setUploadedImages] = useState<File[]>([])
-
-  const handleReset = () => {
-    setSelectedInput(null)
-    setUploadedImages([])
-  }
-
-  const handleResultsBack = () => {
-    setResultsData(null)
-    setSelectedInput(null)
-    setUploadedImages([])
-  }
-
-  const handleFinalize = async (editedData: ResultsData) => {
-    // Send finalized data to webhook or next step
-    console.log("Finalizing with edited data:", editedData)
-    // You can add additional processing here
-  }
-
-  if (resultsData) {
-    return (
-      <main className="min-h-screen bg-background">
-        <Header />
-        <div className="flex items-center justify-center px-4 py-16 sm:py-24">
-          <div className="w-full max-w-4xl">
-            <ResultsPage 
-              data={resultsData} 
-              onBack={handleResultsBack} 
-              onFinalize={handleFinalize}
-              images={uploadedImages}
-            />
+export default function Dashboard() {
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <div className="mx-auto max-w-[1200px] py-12 px-6">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">My Projects</h1>
+            <p className="text-muted-foreground mt-1">Manage your video generation projects</p>
+          </div>
+          <div className="flex gap-3">
+            <Link href="/history">
+              <Button variant="outline" className="gap-2">
+                <FileText className="h-4 w-4" />
+                Documents
+              </Button>
+            </Link>
+            <Link href="/new-project">
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Create New Project
+              </Button>
+            </Link>
           </div>
         </div>
-      </main>
-    )
-  }
 
-  return (
-    <main className="min-h-screen bg-background">
-      <Header />
-      <div className="flex items-center justify-center px-4 py-16 sm:py-24">
-        <div className="w-full max-w-4xl">
-          {!selectedInput ? (
-            <InputOptions onSelect={setSelectedInput} />
-          ) : selectedInput === "history" ? (
-            <div className="space-y-8">
-              <button
-                onClick={handleReset}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                ← Back to options
-              </button>
-              <DocumentHistory />
-            </div>
-          ) : (
-            <div className="space-y-8">
-              <button
-                onClick={handleReset}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                ← Back to options
-              </button>
-
-              {selectedInput === "text-with-images" && (
-                <TextWithImagesInput
-                  onSubmit={setIsSubmitting}
-                  isSubmitting={isSubmitting}
-                  onSuccess={setResultsData}
-                  onImagesChange={setUploadedImages}
-                />
-              )}
-              {selectedInput === "document" && (
-                <DocumentInput onSubmit={setIsSubmitting} isSubmitting={isSubmitting} onSuccess={setResultsData} />
-              )}
-            </div>
-          )}
-        </div>
+        <NarrativeProjectList showHeader={false} />
       </div>
-    </main>
+    </div>
   )
 }

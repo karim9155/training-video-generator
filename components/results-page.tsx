@@ -423,8 +423,8 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
         <div
           className={`rounded-lg p-4 ${
             submissionStatus.type === "success"
-              ? "bg-green-50 border border-green-200 text-green-800"
-              : "bg-red-50 border border-red-200 text-red-800"
+              ? "bg-primary/10 border border-primary/20 text-primary"
+              : "bg-destructive/10 border border-destructive/20 text-destructive"
           }`}
         >
           <p className="text-sm font-medium whitespace-pre-line">{submissionStatus.message}</p>
@@ -443,7 +443,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
             {/* Progress Bar */}
             <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-500 ease-out rounded-full"
+                className="h-full bg-primary transition-all duration-500 ease-out rounded-full"
                 style={{ width: `${progress}%` }}
               >
                 <div className="w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-pulse" />
@@ -496,7 +496,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                 type="text"
                 value={organized.topic}
                 onChange={(e) => updateMetadata("topic", e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -507,7 +507,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                 type="text"
                 value={organized.style}
                 onChange={(e) => updateMetadata("style", e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -583,7 +583,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                     type="text"
                     value={segment.goal}
                     onChange={(e) => updateSegmentField(segment.index, "goal", e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
 
@@ -593,7 +593,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                   <textarea
                     value={segment.visuals}
                     onChange={(e) => updateSegmentField(segment.index, "visuals", e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground min-h-24 resize-none"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-24 resize-none"
                   />
                 </div>
 
@@ -604,7 +604,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                     <textarea
                       value={segment.continuity_in}
                       onChange={(e) => updateSegmentField(segment.index, "continuity_in", e.target.value)}
-                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground min-h-20 resize-none text-sm"
+                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-20 resize-none text-sm"
                     />
                   </div>
                   <div className="space-y-2">
@@ -612,7 +612,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                     <textarea
                       value={segment.continuity_out}
                       onChange={(e) => updateSegmentField(segment.index, "continuity_out", e.target.value)}
-                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground min-h-20 resize-none text-sm"
+                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-20 resize-none text-sm"
                     />
                   </div>
                 </div>
@@ -623,7 +623,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                   <textarea
                     value={segment.model_prompt}
                     onChange={(e) => updateSegmentField(segment.index, "model_prompt", e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground min-h-24 resize-none font-mono text-sm"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-24 resize-none font-mono text-sm"
                   />
                 </div>
 
@@ -633,7 +633,7 @@ export function ResultsPage({ data, onBack, onFinalize, images = [] }: ResultsPa
                   <textarea
                     value={organized.tts_segments[segment.index - 1]?.text || ""}
                     onChange={(e) => updateTTSText(segment.index, e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground min-h-20 resize-none"
+                    className="w-full rounded-lg border border-border bg-card px-3 py-2 text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary min-h-20 resize-none"
                   />
                 </div>
               </div>
